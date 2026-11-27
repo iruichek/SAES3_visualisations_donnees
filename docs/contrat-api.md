@@ -2,7 +2,7 @@
 
 *Étudiant 4 — à valider avec l'équipe avant de coder (voir « Points à valider » en fin de document).*
 
-Les exemples de réponse ci-dessous ont été **calculés sur les fichiers réels** `data/clean/tgv_clean.csv`, `meteo_mois.csv` et `meteo_jour.csv` du dépôt. Pour les listes longues, seul un extrait est montré.
+Les exemples de réponse ci-dessous ont été **calculés sur les fichiers réels** `data/clean/tgv_clean.csv` et `meteo_mois.csv` du dépôt. Pour les listes longues, seul un extrait est montré.
 
 ## 1. Règles communes
 
@@ -55,7 +55,7 @@ Les exemples de réponse ci-dessous ont été **calculés sur les fichiers réel
 | 400 | `SAISON_INVALIDE` | `saison` autre que `hiver`, `printemps`, `ete`, `automne` |
 | 400 | `PAGINATION_INVALIDE` | `page` ou `limite` non numérique, ou hors bornes |
 | 401 | `NON_AUTHENTIFIE` | paramètre `session` manquant |
-| 404 | `SOURCE_INCONNUE` | `:source` n'est pas `tgv`, `meteo_mois` ou `meteo_jour` |
+| 404 | `SOURCE_INCONNUE` | `:source` n'est pas `tgv` ou `meteo_mensuelle` |
 | 404 | `VILLE_INCONNUE` | `:ville` du chemin absente de `/api/villes` |
 | 500 | `ERREUR_INTERNE` | erreur serveur ou base inaccessible |
 
@@ -100,7 +100,7 @@ Réponse 200 (liste de champs abrégée par « … ») :
 
 ```json
 {
-  "total": 3,
+  "total": 2,
   "sources": [
     {
       "id": "tgv",
@@ -117,7 +117,7 @@ Réponse 200 (liste de champs abrégée par « … ») :
       ]
     },
     {
-      "id": "meteo_mois",
+      "id": "meteo_mensuelle",
       "periode": {
         "debut": "2018-01",
         "fin": "2026-09"
@@ -128,19 +128,6 @@ Réponse 200 (liste de champs abrégée par « … ») :
         "rafale_max_kmh",
         "…"
       ]
-    },
-    {
-      "id": "meteo_jour",
-      "periode": {
-        "debut": "2018-01-01",
-        "fin": "2026-09-30"
-      },
-      "champs": [
-        "temp_max_c",
-        "temp_min_c",
-        "precip_mm",
-        "…"
-      ]
     }
   ]
 }
@@ -148,11 +135,10 @@ Réponse 200 (liste de champs abrégée par « … ») :
 
 Liste complète des champs :
 
-- `tgv` : `duree_moyenne`, `nb_train_prevu`, `nb_annulation`, `nb_train_depart_retard`, `retard_moyen_depart`, `retard_moyen_tous_trains_depart`, `nb_train_retard_arrivee`, `retard_moyen_arrivee`, `retard_moyen_tous_trains_arrivee`, `nb_train_retard_sup_15`, `retard_moyen_trains_retard_sup15`, `nb_train_retard_sup_30`, `nb_train_retard_sup_60`, `prct_cause_externe`, `prct_cause_infra`, `prct_cause_gestion_trafic`, `prct_cause_materiel_roulant`, `prct_cause_gestion_gare`, `prct_cause_prise_en_charge_voyageurs`, `taux_retard`, `taux_retard`
-- `meteo_mois` : `precip_cumul_mm`, `pluie_cumul_mm`, `temp_moy_c`, `rafale_max_kmh`, `nb_jours_gel`, `nb_jours_canicule`, `nb_jours_forte_pluie`, `nb_jours_vent_fort`, `nb_jours_neige`, `nb_jours_neige_marquee`
-- `meteo_jour` : `temp_max_c`, `temp_min_c`, `temp_moy_c`, `precip_mm`, `pluie_mm`, `neige_cm`, `vent_max_kmh`, `rafale_max_kmh`
+- `tgv` : `duree_moyenne`, `nb_train_prevu`, `nb_annulation`, `nb_train_depart_retard`, `retard_moyen_depart`, `retard_moyen_tous_trains_depart`, `nb_train_retard_arrivee`, `retard_moyen_arrivee`, `retard_moyen_tous_trains_arrivee`, `nb_train_retard_sup_15`, `nb_train_retard_sup_60`, `prct_cause_externe`, `prct_cause_infra`, `prct_cause_gestion_trafic`, `prct_cause_materiel_roulant`, `prct_cause_gestion_gare`, `prct_cause_prise_en_charge_voyageurs`, `taux_retard`
+- `meteo_mensuelle` : `precip_cumul_mm`, `pluie_cumul_mm`, `temp_moy_c`, `rafale_max_kmh`, `nb_jours_gel`, `nb_jours_canicule`, `nb_jours_forte_pluie`, `nb_jours_vent_fort`, `nb_jours_neige`, `nb_jours_neige_marquee`
 
-`taux_retard` est un champ calculé (voir §1). Les colonnes `annee`, `mois_complet`, `nb_jours_mesures` et `code_meteo` ne sont pas proposées (peu utiles en statistiques).
+`taux_retard` est un champ calculé (voir §1). Les colonnes `annee`, `mois_complet`, `nb_jours_mesures` et `code_meteo` ne sont pas proposées (peu utiles en statistiques), ni `retard_moyen_trains_retard_sup15` et `nb_train_retard_sup_30`, que le schéma SQL du lot 2 déconseille (incohérences dans la source).
 
 ### GET /api/sources/:source/enregistrements — US-32, US-34
 
@@ -389,7 +375,7 @@ Réponse 200 (extrait : 282 points au total, 3 montrés) :
 
 ## 4. Valeurs autorisées
 
-- **`variable_meteo`** : `temp_moy_c`, `precip_cumul_mm`, `rafale_max_kmh`, `nb_jours_gel`, `nb_jours_canicule`, `nb_jours_forte_pluie`, `nb_jours_vent_fort`, `nb_jours_neige` (colonnes de `meteo_mois.csv`).
+- **`variable_meteo`** : `temp_moy_c`, `precip_cumul_mm`, `rafale_max_kmh`, `nb_jours_gel`, `nb_jours_canicule`, `nb_jours_forte_pluie`, `nb_jours_vent_fort`, `nb_jours_neige` (colonnes de la table `meteo_mensuelle`).
 - **`saison`** : `hiver` (décembre, janvier, février), `printemps` (mars à mai), `ete` (juin à août), `automne` (septembre à novembre). Les filtres `annee_debut` et `annee_fin` portent sur l'année civile du mois (décembre 2023 compte pour 2023).
 - **Données** : la jointure TGV et météo se fait sur `ville_depart` (TGV) et `ville` (météo) + le mois. Elle couvre 12 132 lignes TGV sur 12 907.
 
@@ -406,8 +392,8 @@ Chaque routeur a son contrôleur (conversion et validation des paramètres, qui 
 
 1. **Définition du `taux_retard`** (§1) avec les étudiants 1 et 2.
 2. **Écart-type** : échantillon (n−1) ici. Le front doit utiliser la même formule, sinon ses valeurs ne coïncideront pas avec la référence.
-3. **Noms des sources** (`tgv`, `meteo_mois`, `meteo_jour`) : à aligner sur les tables du schéma MySQL (étudiant 2).
-4. **Pagination et calcul en JS** : le front doit recevoir toutes les valeurs pour son histogramme. `limite` peut aller jusqu'à 20 000 : `tgv` entier (12 907 lignes) tient en un appel, mais `meteo_jour` entier (150 165 lignes) demande plusieurs pages, ou un filtre par ville.
+3. **Noms des sources** : alignés sur le schéma MySQL du lot 2 (`tgv`, `meteo_mensuelle`). La table météo journalière (`meteo_jour`, 150 165 lignes) n'existe pas dans ce schéma : elle est **retirée du contrat** ; à ré-ajouter seulement si le lot 2 l'importe.
+4. **Pagination et calcul en JS** : le front doit recevoir toutes les valeurs pour son histogramme. `limite` peut aller jusqu'à 20 000 : `tgv` entier (12 907 lignes) tient en un appel, et `meteo_mensuelle` (4 935 lignes) aussi.
 5. **Ville dans le chemin** pour `evolution` (§2) : à confirmer avec l'étudiant 5 pour ses services.
 6. **Paramètre `session`** : confirmer avec l'étudiant 3 le nom et la façon dont il est transmis.
 7. **Hors contrat pour l'instant (Could)** : indice base 100 sur l'évolution, coefficient de corrélation calculé côté serveur.
