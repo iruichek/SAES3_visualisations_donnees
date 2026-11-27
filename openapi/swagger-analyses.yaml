@@ -1,0 +1,886 @@
+openapi: 3.0.3
+info:
+  title: SAE S3 Groupe 7 - API lot 4
+  version: 0.1.0
+  description: 'Routes pour l''analyse descriptive et les pages de visualisation.
+
+
+    Pour l''instant les réponses sont fixes (valeurs de Lyon) : seuls les paramètres reçus changent.
+
+
+    Taux de retard = nb_train_retard_arrivee / nb_train_prevu.
+
+
+    Les dates s''écrivent AAAA-MM ou AAAA-MM-JJ.
+
+
+    Toutes les routes demandent le paramètre session (bouton Authorize).'
+servers:
+- url: http://localhost:3000/api
+tags:
+- name: Référentiels
+- name: Analyses
+security:
+- session: []
+paths:
+  /villes:
+    get:
+      tags:
+      - Référentiels
+      operationId: listerVilles
+      summary: Liste des villes
+      description: Pour remplir le filtre ville. L'exemple est raccourci (3 villes sur 47).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListeVilles'
+              example:
+                total: 47
+                villes:
+                - nom: Aix-en-Provence
+                - nom: Angers
+                - nom: Angoulême
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+  /sources:
+    get:
+      tags:
+      - Référentiels
+      operationId: listerSources
+      summary: Liste des sources et de leurs champs
+      description: Champs numériques disponibles pour chaque source. taux_retard est calculé.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListeSources'
+              example:
+                total: 2
+                sources:
+                - id: tgv
+                  periode:
+                    debut: 2018-01
+                    fin: 2026-09
+                  champs:
+                  - duree_moyenne
+                  - nb_train_prevu
+                  - nb_annulation
+                  - nb_train_depart_retard
+                  - retard_moyen_depart
+                  - retard_moyen_tous_trains_depart
+                  - nb_train_retard_arrivee
+                  - retard_moyen_arrivee
+                  - retard_moyen_tous_trains_arrivee
+                  - nb_train_retard_sup_15
+                  - nb_train_retard_sup_60
+                  - prct_cause_externe
+                  - prct_cause_infra
+                  - prct_cause_gestion_trafic
+                  - prct_cause_materiel_roulant
+                  - prct_cause_gestion_gare
+                  - prct_cause_prise_en_charge_voyageurs
+                  - taux_retard
+                - id: meteo_mensuelle
+                  periode:
+                    debut: 2018-01
+                    fin: 2026-09
+                  champs:
+                  - precip_cumul_mm
+                  - pluie_cumul_mm
+                  - temp_moy_c
+                  - rafale_max_kmh
+                  - nb_jours_gel
+                  - nb_jours_canicule
+                  - nb_jours_forte_pluie
+                  - nb_jours_vent_fort
+                  - nb_jours_neige
+                  - nb_jours_neige_marquee
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+  /sources/{source}/enregistrements:
+    get:
+      tags:
+      - Analyses
+      operationId: listerEnregistrements
+      summary: Valeurs d'un champ
+      description: Valeurs d'un champ triées par date, pour le tableau et l'histogramme.
+      parameters:
+      - $ref: '#/components/parameters/source'
+      - $ref: '#/components/parameters/champ'
+      - $ref: '#/components/parameters/villeFiltre'
+      - $ref: '#/components/parameters/debut'
+      - $ref: '#/components/parameters/fin'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limite'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnregistrementsReponse'
+              example:
+                source: tgv
+                champ: taux_retard
+                ville: Lyon
+                debut: 2023-01
+                fin: 2023-12
+                total: 72
+                page: 1
+                limite: 3
+                pages: 24
+                enregistrements:
+                - ville: Lyon
+                  date: '2023-01-01'
+                  valeur: 0.2433
+                  contexte: LYON PART DIEU → LILLE (NATIONAL)
+                - ville: Lyon
+                  date: '2023-01-01'
+                  valeur: 0.2236
+                  contexte: LYON PART DIEU → MARNE LA VALLEE (NATIONAL)
+                - ville: Lyon
+                  date: '2023-01-01'
+                  valeur: 0.1721
+                  contexte: LYON PART DIEU → MARSEILLE ST CHARLES (NATIONAL)
+        '400':
+          description: Paramètre invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                champ:
+                  summary: CHAMP_INVALIDE
+                  value:
+                    erreur:
+                      code: CHAMP_INVALIDE
+                      message: Le champ « foo » n'existe pas dans la source tgv.
+                ville:
+                  summary: VILLE_INCONNUE
+                  value:
+                    erreur:
+                      code: VILLE_INCONNUE
+                      message: La ville « Lyonn » n'existe pas.
+                periode:
+                  summary: PERIODE_INVALIDE
+                  value:
+                    erreur:
+                      code: PERIODE_INVALIDE
+                      message: La date de début doit être antérieure ou égale à la date de fin.
+                pagination:
+                  summary: PAGINATION_INVALIDE
+                  value:
+                    erreur:
+                      code: PAGINATION_INVALIDE
+                      message: Le paramètre limite doit être un entier positif.
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+        '404':
+          description: Source inconnue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: SOURCE_INCONNUE
+                  message: La source « inconnue » n'existe pas.
+  /sources/{source}/statistiques:
+    get:
+      tags:
+      - Analyses
+      operationId: calculerStatistiques
+      summary: Statistiques d'un champ
+      description: Moyenne, médiane, mode, écart-type, min et max. L'écart-type est calculé avec n-1.
+      parameters:
+      - $ref: '#/components/parameters/source'
+      - $ref: '#/components/parameters/champ'
+      - $ref: '#/components/parameters/villeFiltre'
+      - $ref: '#/components/parameters/debut'
+      - $ref: '#/components/parameters/fin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatistiquesReponse'
+              example:
+                source: tgv
+                champ: taux_retard
+                ville: Lyon
+                debut: 2023-01
+                fin: 2023-12
+                statistiques:
+                  effectif: 72
+                  moyenne: 0.1787
+                  mediane: 0.1874
+                  mode: null
+                  ecart_type: 0.0794
+                  min: 0.0333
+                  max: 0.3646
+        '400':
+          description: Paramètre invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                champ:
+                  summary: CHAMP_INVALIDE
+                  value:
+                    erreur:
+                      code: CHAMP_INVALIDE
+                      message: Le champ « foo » n'existe pas dans la source tgv.
+                ville:
+                  summary: VILLE_INCONNUE
+                  value:
+                    erreur:
+                      code: VILLE_INCONNUE
+                      message: La ville « Lyonn » n'existe pas.
+                periode:
+                  summary: PERIODE_INVALIDE
+                  value:
+                    erreur:
+                      code: PERIODE_INVALIDE
+                      message: La date de début doit être antérieure ou égale à la date de fin.
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+        '404':
+          description: Source inconnue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: SOURCE_INCONNUE
+                  message: La source « inconnue » n'existe pas.
+  /villes/{ville}/evolution:
+    get:
+      tags:
+      - Analyses
+      operationId: evolutionVille
+      summary: Évolution d'une ville
+      description: 'Série mensuelle de la ville : taux de retard et une variable météo.'
+      parameters:
+      - $ref: '#/components/parameters/villeChemin'
+      - $ref: '#/components/parameters/variableMeteo'
+      - $ref: '#/components/parameters/debut'
+      - $ref: '#/components/parameters/fin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvolutionReponse'
+              example:
+                ville: Lyon
+                variable_meteo: precip_cumul_mm
+                debut: 2023-01
+                fin: 2023-06
+                total: 6
+                serie:
+                - mois: 2023-01
+                  taux_retard: 0.1499
+                  nb_train_prevu: 2115
+                  nb_train_retard_arrivee: 317
+                  nb_annulation: 103
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 53.2
+                - mois: 2023-02
+                  taux_retard: 0.1588
+                  nb_train_prevu: 1876
+                  nb_train_retard_arrivee: 298
+                  nb_annulation: 79
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 6
+                - mois: 2023-03
+                  taux_retard: 0.1304
+                  nb_train_prevu: 2186
+                  nb_train_retard_arrivee: 285
+                  nb_annulation: 663
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 104.9
+                - mois: 2023-04
+                  taux_retard: 0.1871
+                  nb_train_prevu: 2100
+                  nb_train_retard_arrivee: 393
+                  nb_annulation: 75
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 72.3
+                - mois: 2023-05
+                  taux_retard: 0.167
+                  nb_train_prevu: 2198
+                  nb_train_retard_arrivee: 367
+                  nb_annulation: 31
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 94.3
+                - mois: 2023-06
+                  taux_retard: 0.2146
+                  nb_train_prevu: 2144
+                  nb_train_retard_arrivee: 460
+                  nb_annulation: 16
+                  meteo:
+                    variable: precip_cumul_mm
+                    valeur: 86.6
+        '400':
+          description: Paramètre invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                variable:
+                  summary: VARIABLE_METEO_INVALIDE
+                  value:
+                    erreur:
+                      code: VARIABLE_METEO_INVALIDE
+                      message: 'La variable météo « humidite » n''est pas autorisée. Valeurs possibles
+                        : temp_moy_c, precip_cumul_mm, rafale_max_kmh, nb_jours_gel, nb_jours_canicule,
+                        nb_jours_forte_pluie, nb_jours_vent_fort, nb_jours_neige.'
+                periode:
+                  summary: PERIODE_INVALIDE
+                  value:
+                    erreur:
+                      code: PERIODE_INVALIDE
+                      message: La date de début doit être antérieure ou égale à la date de fin.
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+        '404':
+          description: Ville inconnue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: VILLE_INCONNUE
+                  message: La ville « Lyonn » n'existe pas.
+  /analyses/correlation:
+    get:
+      tags:
+      - Analyses
+      operationId: correlation
+      summary: Météo et retards
+      description: 'Un point par ville et par mois. Saisons : hiver = déc-fév, printemps = mars-mai, été
+        = juin-août, automne = sept-nov. L''exemple est raccourci (3 points sur 282).'
+      parameters:
+      - $ref: '#/components/parameters/variableMeteo'
+      - $ref: '#/components/parameters/villeFiltre'
+      - $ref: '#/components/parameters/saison'
+      - $ref: '#/components/parameters/anneeDebut'
+      - $ref: '#/components/parameters/anneeFin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrelationReponse'
+              example:
+                variable_meteo: nb_jours_vent_fort
+                saison: hiver
+                annee_debut: 2023
+                annee_fin: 2024
+                ville: null
+                total: 282
+                points:
+                - ville: Aix-en-Provence
+                  mois: 2023-01
+                  valeur_meteo: 1
+                  taux_retard: 0.0924
+                  nb_train_prevu: 433
+                - ville: Angers
+                  mois: 2023-01
+                  valeur_meteo: 0
+                  taux_retard: 0.1016
+                  nb_train_prevu: 551
+                - ville: Angoulême
+                  mois: 2023-01
+                  valeur_meteo: 0
+                  taux_retard: 0.1108
+                  nb_train_prevu: 334
+        '400':
+          description: Paramètre invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                variable:
+                  summary: VARIABLE_METEO_INVALIDE
+                  value:
+                    erreur:
+                      code: VARIABLE_METEO_INVALIDE
+                      message: 'La variable météo « humidite » n''est pas autorisée. Valeurs possibles
+                        : temp_moy_c, precip_cumul_mm, rafale_max_kmh, nb_jours_gel, nb_jours_canicule,
+                        nb_jours_forte_pluie, nb_jours_vent_fort, nb_jours_neige.'
+                ville:
+                  summary: VILLE_INCONNUE
+                  value:
+                    erreur:
+                      code: VILLE_INCONNUE
+                      message: La ville « Lyonn » n'existe pas.
+                saison:
+                  summary: SAISON_INVALIDE
+                  value:
+                    erreur:
+                      code: SAISON_INVALIDE
+                      message: 'La saison « printemp » est invalide. Valeurs possibles : hiver, printemps,
+                        ete, automne.'
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: NON_AUTHENTIFIE
+                  message: Session manquante.
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: query
+      name: session
+      description: Identifiant de session donné par la connexion
+  parameters:
+    source:
+      name: source
+      in: path
+      required: true
+      description: Source de données
+      schema:
+        type: string
+        enum:
+        - tgv
+        - meteo_mensuelle
+      example: tgv
+    villeChemin:
+      name: ville
+      in: path
+      required: true
+      description: Nom de la ville (voir /villes)
+      schema:
+        type: string
+      example: Lyon
+    champ:
+      name: champ
+      in: query
+      required: true
+      description: Champ à analyser (voir /sources)
+      schema:
+        type: string
+      example: taux_retard
+    villeFiltre:
+      name: ville
+      in: query
+      description: Nom de la ville (voir /villes)
+      schema:
+        type: string
+      example: Lyon
+    debut:
+      name: debut
+      in: query
+      description: Début de la période
+      schema:
+        type: string
+        pattern: ^\d{4}-\d{2}(-\d{2})?$
+      example: 2023-01
+    fin:
+      name: fin
+      in: query
+      description: Fin de la période
+      schema:
+        type: string
+        pattern: ^\d{4}-\d{2}(-\d{2})?$
+      example: 2023-12
+    page:
+      name: page
+      in: query
+      description: Numéro de page
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    limite:
+      name: limite
+      in: query
+      description: Nombre de lignes par page (max 20000)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 20000
+        default: 1000
+      example: 3
+    variableMeteo:
+      name: variable_meteo
+      in: query
+      required: true
+      description: Variable météo
+      schema:
+        type: string
+        enum:
+        - temp_moy_c
+        - precip_cumul_mm
+        - rafale_max_kmh
+        - nb_jours_gel
+        - nb_jours_canicule
+        - nb_jours_forte_pluie
+        - nb_jours_vent_fort
+        - nb_jours_neige
+      example: precip_cumul_mm
+    saison:
+      name: saison
+      in: query
+      description: Saison
+      schema:
+        type: string
+        enum:
+        - hiver
+        - printemps
+        - ete
+        - automne
+      example: hiver
+    anneeDebut:
+      name: annee_debut
+      in: query
+      description: Année de début
+      schema:
+        type: string
+        pattern: ^\d{4}$
+      example: '2023'
+    anneeFin:
+      name: annee_fin
+      in: query
+      description: Année de fin
+      schema:
+        type: string
+        pattern: ^\d{4}$
+      example: '2024'
+  schemas:
+    Erreur:
+      type: object
+      required:
+      - erreur
+      properties:
+        erreur:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    ListeVilles:
+      type: object
+      required:
+      - total
+      - villes
+      properties:
+        total:
+          type: integer
+        villes:
+          type: array
+          items:
+            type: object
+            required:
+            - nom
+            properties:
+              nom:
+                type: string
+    ListeSources:
+      type: object
+      required:
+      - total
+      - sources
+      properties:
+        total:
+          type: integer
+        sources:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - periode
+            - champs
+            properties:
+              id:
+                type: string
+              periode:
+                type: object
+                properties:
+                  debut:
+                    type: string
+                  fin:
+                    type: string
+              champs:
+                type: array
+                items:
+                  type: string
+    Enregistrement:
+      type: object
+      required:
+      - ville
+      - date
+      - valeur
+      - contexte
+      properties:
+        ville:
+          type: string
+        date:
+          type: string
+          format: date
+        valeur:
+          type: number
+        contexte:
+          type: string
+          nullable: true
+          description: Liaison pour tgv, null pour la météo
+    EnregistrementsReponse:
+      type: object
+      required:
+      - source
+      - champ
+      - total
+      - page
+      - limite
+      - pages
+      - enregistrements
+      properties:
+        source:
+          type: string
+        champ:
+          type: string
+        ville:
+          type: string
+          nullable: true
+        debut:
+          type: string
+          nullable: true
+        fin:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        page:
+          type: integer
+        limite:
+          type: integer
+        pages:
+          type: integer
+        enregistrements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Enregistrement'
+    Statistiques:
+      type: object
+      required:
+      - effectif
+      - moyenne
+      - mediane
+      - mode
+      - ecart_type
+      - min
+      - max
+      properties:
+        effectif:
+          type: integer
+        moyenne:
+          type: number
+          nullable: true
+        mediane:
+          type: number
+          nullable: true
+        mode:
+          type: array
+          nullable: true
+          items:
+            type: number
+        ecart_type:
+          type: number
+          nullable: true
+        min:
+          type: number
+          nullable: true
+        max:
+          type: number
+          nullable: true
+    StatistiquesReponse:
+      type: object
+      required:
+      - source
+      - champ
+      - statistiques
+      properties:
+        source:
+          type: string
+        champ:
+          type: string
+        ville:
+          type: string
+          nullable: true
+        debut:
+          type: string
+          nullable: true
+        fin:
+          type: string
+          nullable: true
+        statistiques:
+          $ref: '#/components/schemas/Statistiques'
+    PointEvolution:
+      type: object
+      required:
+      - mois
+      - taux_retard
+      - nb_train_prevu
+      - nb_train_retard_arrivee
+      - nb_annulation
+      - meteo
+      properties:
+        mois:
+          type: string
+        taux_retard:
+          type: number
+        nb_train_prevu:
+          type: integer
+        nb_train_retard_arrivee:
+          type: integer
+        nb_annulation:
+          type: integer
+        meteo:
+          type: object
+          required:
+          - variable
+          - valeur
+          properties:
+            variable:
+              type: string
+            valeur:
+              type: number
+    EvolutionReponse:
+      type: object
+      required:
+      - ville
+      - variable_meteo
+      - total
+      - serie
+      properties:
+        ville:
+          type: string
+        variable_meteo:
+          type: string
+        debut:
+          type: string
+          nullable: true
+        fin:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        serie:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointEvolution'
+    PointCorrelation:
+      type: object
+      required:
+      - ville
+      - mois
+      - valeur_meteo
+      - taux_retard
+      - nb_train_prevu
+      properties:
+        ville:
+          type: string
+        mois:
+          type: string
+        valeur_meteo:
+          type: number
+        taux_retard:
+          type: number
+        nb_train_prevu:
+          type: integer
+    CorrelationReponse:
+      type: object
+      required:
+      - variable_meteo
+      - total
+      - points
+      properties:
+        variable_meteo:
+          type: string
+        saison:
+          type: string
+          nullable: true
+        annee_debut:
+          type: integer
+          nullable: true
+        annee_fin:
+          type: integer
+          nullable: true
+        ville:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointCorrelation'
