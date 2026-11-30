@@ -3,32 +3,44 @@ import pandas as pd
 
 df = pd.read_csv("data/clean/tgv_meteo.csv", sep=";")
 
-# 1. Lignes avec météo, avec des trains prévus, mois météo complet
-base = df[df["ville"].notna() & ~df["prevu_nul"] & (df["mois_complet"] == 1)].copy()
+# 1. Lignes utilisables
+base = df[df["temp_moy_c"].notna()]
+base = base[base["prevu_nul"] == False]
+base = base[base["mois_complet"] == 1].copy()
 base["taux"] = base["nb_train_retard_arrivee"] / base["nb_train_prevu"]
 
-# 2. Taux "relatif" : on enlève l'effet de la liaison, puis l'effet national du mois
-liaison = ["gare_depart", "gare_arrivee"]
-base["taux_rel"] = base["taux"] - base.groupby(liaison)["taux"].transform("mean")
-base["taux_rel"] -= base.groupby("mois_date")["taux_rel"].transform("mean")
+# 2. Taux relatif : on enlève l'effet de la liaison, puis du mois
+moy_liaison = base.groupby(["gare_depart", "gare_arrivee"])["taux"].transform("mean")
+base["taux_rel"] = base["taux"] - moy_liaison
+moy_mois = base.groupby("mois_date")["taux_rel"].transform("mean")
+base["taux_rel"] = base["taux_rel"] - moy_mois
 
 # 3. Une ligne par (ville, mois)
 VARS = ["precip_cumul_mm", "rafale_max_kmh", "temp_moy_c", "nb_jours_gel",
         "nb_jours_neige", "nb_jours_vent_fort", "nb_jours_forte_pluie",
         "nb_jours_canicule"]
-agg = base.groupby(["ville_depart", "mois_date"], as_index=False).agg(
-    taux_rel=("taux_rel", "mean"), **{v: (v, "first") for v in VARS})
+
+regles = {"taux_rel": "mean"}
+for v in VARS:
+    regles[v] = "first"
+agg = base.groupby(["ville_depart", "mois_date"], as_index=False).agg(regles)
 agg["mois_num"] = pd.to_datetime(agg["mois_date"]).dt.month
 
 # 4. Écart à la normale (même ville, même mois de l'année)
 for v in VARS:
-    agg[v + "_ecart"] = agg[v] - agg.groupby(["ville_depart", "mois_num"])[v].transform("mean")
+    moy_normale = agg.groupby(["ville_depart", "mois_num"])[v].transform("mean")
+    agg[v + "_ecart"] = agg[v] - moy_normale
 
 
-def comparer(serie, y):
-    q10, q90 = serie.quantile(0.10), serie.quantile(0.90)
-    bas = y[serie <= q10]
-    haut = y[serie >= q90] if q90 > q10 else y[serie > q10]
+# 5. Comparaison : 10 % de valeurs les plus basses vs les plus hautes
+def comparer(x, y):
+    q10 = x.quantile(0.10)
+    q90 = x.quantile(0.90)
+    bas = y[x <= q10]
+    if q90 > q10:
+        haut = y[x >= q90]
+    else:
+        haut = y[x > q10]   # cas où beaucoup de valeurs sont à 0 (neige...)
     diff = haut.mean() - bas.mean()
     t = diff / np.sqrt(haut.var() / len(haut) + bas.var() / len(bas))
     return {"n_bas": len(bas), "n_haut": len(haut),
@@ -38,10 +50,13 @@ def comparer(serie, y):
 
 
 print("Mois analysés (ville x mois) :", len(agg))
-for titre, suffixe in (("VALEUR BRUTE", ""), ("ECART A LA NORMALE (même ville, même mois de l'année)", "_ecart")):
-    res = pd.DataFrame({v: comparer(agg[v + suffixe], agg["taux_rel"]) for v in VARS}).T
-    print("\n=== " + titre + " ===")
-    print(res.to_string())
 
-print("\nLecture : 'taux' = écart au taux de retard habituel de la liaison, en points de %.")
-print("|t| > 2 : écart probablement réel. |t| < 2 : indistinguable du hasard.")
+print("\n=== VALEUR BRUTE ===")
+res = pd.DataFrame({v: comparer(agg[v], agg["taux_rel"]) for v in VARS}).T
+print(res)
+
+print("\n=== ECART A LA NORMALE ===")
+res = pd.DataFrame({v: comparer(agg[v + "_ecart"], agg["taux_rel"]) for v in VARS}).T
+print(res)
+
+print("\n|t| > 2 : écart probablement réel. |t| < 2 : indistinguable du hasard.")
