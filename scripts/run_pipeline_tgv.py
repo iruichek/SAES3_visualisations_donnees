@@ -16,7 +16,7 @@ ETAPES = [
     ("Nettoyage TGV",      "scripts/nettoyage/nettoyage_tgv.py"),
     ("Contrôles TGV",      "scripts/qualite/controles_tgv.py"),
     ("Exactitude TGV",     "scripts/qualite/exactitude_tgv.py"),
-    # ("Import MySQL",     "scripts/import_bdd.py"),   # à ajouter plus tard
+     ("Import MySQL",     "scripts/import_bdd.py"),
 ]
 
 if args.sans_collecte:
