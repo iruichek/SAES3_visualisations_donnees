@@ -15,6 +15,9 @@
         </RouterLink>
 
         <template v-else>
+          <RouterLink :to="{ name: 'analyse-descriptive' }" class="nav-link">
+            Analyse descriptive
+          </RouterLink>
 
           <template v-if="auth.session.user.role === 'admin'">
             <RouterLink to="/admin/utilisateurs" class="nav-link">Utilisateurs</RouterLink>

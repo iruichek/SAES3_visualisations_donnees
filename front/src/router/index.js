@@ -10,6 +10,12 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'accueil', component: Accueil },
     { path: '/login', name: 'login', component: Authentification },
+    {
+      path: '/analyse-descriptive',
+      name: 'analyse-descriptive',
+      component: () => import('@/views/AnalyseDescriptive.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/admin/utilisateurs', component: AdminUtilisateurs, meta: { admin: true } },
     { path: '/admin/accueil', component: AdminAccueil, meta: { admin: true } },
   ],
@@ -18,7 +24,9 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  if (to.meta.admin && !auth.session) return { name: 'login' }
+  if ((to.meta.requiresAuth || to.meta.admin) && !auth.session) {
+    return { name: 'login' }
+  }
   if (to.meta.admin && auth.session.user.role !== 'admin') return { name: 'accueil' }
 })
 
