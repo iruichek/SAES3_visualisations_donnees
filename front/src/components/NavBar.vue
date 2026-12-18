@@ -19,6 +19,10 @@
             Analyse descriptive
           </RouterLink>
 
+          <RouterLink :to="{ name: 'evolution' }" class="nav-link">
+            Évolution TGV et météo
+          </RouterLink>
+
           <template v-if="auth.session.user.role === 'admin'">
             <RouterLink to="/admin/utilisateurs" class="nav-link">Utilisateurs</RouterLink>
             <RouterLink to="/admin/accueil" class="nav-link">Modifier l’accueil</RouterLink>

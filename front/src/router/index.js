@@ -16,6 +16,12 @@ const router = createRouter({
       component: () => import('@/views/AnalyseDescriptive.vue'),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/evolution',
+      name: 'evolution',
+      component: () => import('@/views/Evolution.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/admin/utilisateurs', component: AdminUtilisateurs, meta: { admin: true } },
     { path: '/admin/accueil', component: AdminAccueil, meta: { admin: true } },
   ],

@@ -30,31 +30,43 @@ async function appelerApi(chemin, session, filtres = {}) {
   return corps
 }
 
-export async function getReferentiels(session) {
+function correspondAuxFiltres(ligne, { ville, debut, fin }) {
+  return (!ville || ligne.ville === ville) &&
+    (!debut || ligne.date.slice(0, debut.length) >= debut) &&
+    (!fin || ligne.date.slice(0, fin.length) <= fin)
+}
+
+export async function getVilles(session) {
   if (utiliserApi) {
-    const [{ sources }, { villes }] = await Promise.all([
-      appelerApi('/sources', session),
-      appelerApi('/villes', session),
-    ])
-    return { sources, villes: villes.map(({ nom }) => nom) }
+    const { villes } = await appelerApi('/villes', session)
+    return villes.map(({ nom }) => nom)
   }
 
   const donnees = await lireDonneesLocales()
-  const villes = new Set()
-  const sources = Object.entries(donnees).map(([id, lignes]) => {
-    for (const ligne of lignes) villes.add(ligne.ville)
+  const villes = new Set(Object.values(donnees).flatMap((lignes) => lignes.map(({ ville }) => ville)))
+  return [...villes].sort((a, b) => a.localeCompare(b, 'fr'))
+}
 
-    return {
-      id,
-      champs: Object.keys(lignes[0]).filter((champ) => !champsContexte.has(champ)),
-      periode: {
-        debut: lignes[0].date.slice(0, 7),
-        fin: lignes.at(-1).date.slice(0, 7),
-      },
-    }
-  })
+export async function getReferentiels(session) {
+  if (utiliserApi) {
+    const [{ sources }, villes] = await Promise.all([
+      appelerApi('/sources', session),
+      getVilles(session),
+    ])
+    return { sources, villes }
+  }
 
-  return { sources, villes: [...villes].sort((a, b) => a.localeCompare(b, 'fr')) }
+  const donnees = await lireDonneesLocales()
+  const sources = Object.entries(donnees).map(([id, lignes]) => ({
+    id,
+    champs: Object.keys(lignes[0]).filter((champ) => !champsContexte.has(champ)),
+    periode: {
+      debut: lignes[0].date.slice(0, 7),
+      fin: lignes.at(-1).date.slice(0, 7),
+    },
+  }))
+
+  return { sources, villes: await getVilles(session) }
 }
 
 export async function getEnregistrements({ source, champ, ville, debut, fin }, session) {
@@ -74,15 +86,63 @@ export async function getEnregistrements({ source, champ, ville, debut, fin }, s
 
   const donnees = await lireDonneesLocales()
   return donnees[source]
-    .filter((ligne) =>
-      (!ville || ligne.ville === ville) &&
-      (!debut || ligne.date.slice(0, debut.length) >= debut) &&
-      (!fin || ligne.date.slice(0, fin.length) <= fin),
-    )
+    .filter((ligne) => correspondAuxFiltres(ligne, { ville, debut, fin }))
     .map((ligne) => ({
       ville: ligne.ville,
       date: ligne.date,
       valeur: ligne[champ],
       contexte: ligne.contexte,
     }))
+}
+
+export async function getEvolution({ ville, variableMeteo, debut, fin }, session) {
+  if (utiliserApi) {
+    const { serie } = await appelerApi(`/villes/${encodeURIComponent(ville)}/evolution`, session, {
+      variable_meteo: variableMeteo,
+      debut,
+      fin,
+    })
+    return serie
+  }
+
+  const donnees = await lireDonneesLocales()
+  const meteoParDate = new Map(
+    donnees.meteo_mensuelle
+      .filter((ligne) => ligne.ville === ville)
+      .map((ligne) => [ligne.date, ligne[variableMeteo]]),
+  )
+
+  const trainsParDate = new Map()
+  for (const ligne of donnees.tgv) {
+    if (!correspondAuxFiltres(ligne, { ville, debut, fin })) continue
+
+    const totaux = trainsParDate.get(ligne.date) ?? {
+      nb_train_prevu: 0,
+      nb_train_retard_arrivee: null,
+      nb_annulation: 0,
+    }
+    totaux.nb_train_prevu += ligne.nb_train_prevu
+    totaux.nb_annulation += ligne.nb_annulation
+    if (Number.isFinite(ligne.nb_train_retard_arrivee)) {
+      totaux.nb_train_retard_arrivee = (totaux.nb_train_retard_arrivee ?? 0) +
+        ligne.nb_train_retard_arrivee
+    }
+    trainsParDate.set(ligne.date, totaux)
+  }
+
+  const serie = []
+  for (const [date, totaux] of trainsParDate) {
+    const meteo = meteoParDate.get(date)
+    if (!Number.isFinite(meteo) || !totaux.nb_train_prevu || totaux.nb_train_retard_arrivee === null) {
+      continue
+    }
+
+    serie.push({
+      mois: date.slice(0, 7),
+      taux_retard: totaux.nb_train_retard_arrivee / totaux.nb_train_prevu,
+      ...totaux,
+      meteo: { variable: variableMeteo, valeur: meteo },
+    })
+  }
+  return serie
 }
