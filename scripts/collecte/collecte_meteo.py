@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import unicodedata
 import requests
 from pathlib import Path
 
@@ -9,6 +10,14 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from gares import GARES
 from config import (URL_ARCHIVE, VARIABLES_DAILY, DATE_DEBUT, DATE_FIN,
                     TIMEZONE, DOSSIER_RAW, PAUSE_ENTRE_APPELS_S)
+
+
+def nom_fichier(ville):
+    sans_accent = unicodedata.normalize("NFKD", ville).encode("ascii", "ignore").decode()
+    nom = sans_accent.lower().replace(" ", "_").replace("-", "_").replace("'", "_")
+    return "meteo_" + nom + ".json"
+
+
 # Une seule coordonnée par ville (on garde la 1re occurrence)
 villes = {}
 for gare, (ville, lat, lon) in GARES.items():
@@ -19,9 +28,7 @@ print(len(villes), "villes")
 os.makedirs(DOSSIER_RAW, exist_ok=True)
 
 for ville, (lat, lon) in villes.items():
-    nom = ville.lower().replace(" ", "_").replace("-", "_").replace("'", "_")
-    nom = nom.replace("é", "e").replace("è", "e").replace("ç", "c").replace("ô", "o")
-    chemin = DOSSIER_RAW + "/meteo_" + nom + ".json"
+    chemin = os.path.join(DOSSIER_RAW, nom_fichier(ville))
 
     # On saute les villes déjà collectées
     if os.path.exists(chemin):
@@ -54,4 +61,5 @@ for ville, (lat, lon) in villes.items():
     print(ville, ": OK")
     time.sleep(PAUSE_ENTRE_APPELS_S)
 
-print("Terminé :", len(os.listdir(DOSSIER_RAW)), "fichiers")
+nb = len([f for f in os.listdir(DOSSIER_RAW) if f.startswith("meteo_") and f.endswith(".json")])
+print("Terminé :", nb, "fichiers météo")

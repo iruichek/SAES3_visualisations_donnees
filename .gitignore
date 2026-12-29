@@ -1,10 +1,7 @@
+.env
 .venv/
-data/raw/meteo_*.json
+.idea/
 __pycache__/
 *.pyc
+node_modules/
 data/raw/meteo_*.json
-__pycache__/
-*.pyc
-data/raw/meteo_*.json
-__pycache__/
-*.pyc

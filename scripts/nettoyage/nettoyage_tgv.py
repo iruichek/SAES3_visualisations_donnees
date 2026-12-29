@@ -17,16 +17,28 @@ print("Lignes au départ :", len(df))
 # 1. Supprimer les colonnes vides à 100 %
 df = df.drop(columns=["commentaire_annulation", "commentaire_retards_depart"])
 
-# 2. Normaliser le texte
+# 2a. Normaliser le texte
 for col in ["service", "gare_depart", "gare_arrivee"]:
     df[col] = df[col].str.strip().str.upper()
 
-# 3. Valeurs impossibles (négatives) -> NULL
+# 2b. lignes entièrement identiques
+n = df.duplicated().sum()
+df = df.drop_duplicates()
+print(f"Doublons exacts supprimés : {n}")
+cle = ["date", "gare_depart", "gare_arrivee", "service"]
+print("Répétitions de la clé (date, départ, arrivée, service) :", df.duplicated(cle).sum())
+
+# 3a. Valeurs impossibles (négatives) -> NULL
 for col in ["retard_moyen_arrivee", "retard_moyen_trains_retard_sup15",
             "nb_train_retard_sup_30"]:
     n = (df[col] < 0).sum()
     df.loc[df[col] < 0, col] = np.nan
     print(f"{col} : {n} valeurs négatives mises à NULL")
+# 3b. nb_train_retard_sup_30 : colonne défaillante dans la source de janvier à mars 2025
+masque = df["date"].between("2025-01", "2025-03")
+n = df.loc[masque, "nb_train_retard_sup_30"].notna().sum()
+df.loc[masque, "nb_train_retard_sup_30"] = np.nan
+print(f"nb_train_retard_sup_30 : {n} valeurs de 2025-01 à 2025-03 mises à NULL (colonne défaillante dans la source)")
 
 # 4. Durée de 0 minute -> NULL, et marquer les lignes sans train prévu
 n = (df["duree_moyenne"] == 0).sum()
@@ -34,7 +46,13 @@ df.loc[df["duree_moyenne"] == 0, "duree_moyenne"] = np.nan
 print(f"duree_moyenne : {n} valeurs à 0 mises à NULL")
 df["prevu_nul"] = df["nb_train_prevu"] == 0
 
-# 5. Valeurs aberrantes basses (règle IQR) -> NULL
+# 4b . Causes de retard : une répartition à 0 % partout n'a pas de sens -> NULL
+causes = [c for c in df.columns if c.startswith("prct_cause_")]
+vide = df[causes].sum(axis=1) == 0
+df.loc[vide, causes] = np.nan
+print(f"Causes : {vide.sum()} lignes sans répartition mises à NULL")
+
+# 5. Valeurs aberrantes basses (règle IQR)
 for col in ["retard_moyen_tous_trains_depart", "retard_moyen_tous_trains_arrivee"]:
     q1, q3 = df[col].quantile(0.25), df[col].quantile(0.75)
     borne_basse = q1 - 1.5 * (q3 - q1)

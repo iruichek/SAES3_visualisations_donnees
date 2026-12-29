@@ -12,6 +12,7 @@ from gares import GARES, ETRANGERES
 RACINE = Path(__file__).resolve().parent.parent
 load_dotenv(RACINE / ".env")
 
+# Colonnes de la table tgv et clé qui identifie une ligne
 COLS_TGV = ["mois", "service", "gare_depart_id", "gare_arrivee_id", "duree_moyenne",
             "nb_train_prevu", "nb_annulation", "nb_train_depart_retard",
             "retard_moyen_depart", "retard_moyen_tous_trains_depart",
@@ -24,14 +25,14 @@ COLS_TGV = ["mois", "service", "gare_depart_id", "gare_arrivee_id", "duree_moyen
             "prct_cause_prise_en_charge_voyageurs", "prevu_nul"]
 CLES_TGV = ["mois", "service", "gare_depart_id", "gare_arrivee_id"]
 
+# Colonnes de la table meteo_mensuelle et clé qui identifie une ligne
 COLS_METEO = ["ville_id", "mois", "precip_cumul_mm", "pluie_cumul_mm", "temp_moy_c",
               "rafale_max_kmh", "nb_jours_gel", "nb_jours_canicule",
               "nb_jours_forte_pluie", "nb_jours_vent_fort", "nb_jours_neige",
               "nb_jours_mesures", "nb_jours_neige_marquee", "mois_complet"]
 CLES_METEO = ["ville_id", "mois"]
 
-# Colonnes entières : on les convertit en entiers « nullables » pour que les
-# valeurs manquantes restent NULL au lieu de devenir des décimaux (12.0).
+# Colonnes entières : entiers "nullables" pour que les manques restent NULL (et non 12.0)
 INT_TGV = ["duree_moyenne", "nb_train_prevu", "nb_annulation", "nb_train_depart_retard",
            "nb_train_retard_arrivee", "nb_train_retard_sup_15",
            "nb_train_retard_sup_30", "nb_train_retard_sup_60", "prevu_nul"]
@@ -67,9 +68,13 @@ def upsert(cur, table, colonnes, rows, cles):
 
 
 def main():
+    # Lecture des CSV propres
     tgv = pd.read_csv(RACINE / "data/clean/tgv_clean.csv", sep=";")
-    meteo = pd.read_csv(RACINE / "data/clean/meteo_mois.csv", sep=None, engine="python")
+    meteo = pd.read_csv(RACINE / "data/clean/meteo_mois.csv", sep=";")
     print("CSV lus : tgv", len(tgv), "lignes | meteo", len(meteo), "lignes")
+
+    # Lignes TGV qui doivent trouver une météo (celles dont la gare de départ a une ville)
+    attendu_join = int(tgv["ville_depart"].notna().sum())
 
     # Villes et gares, à partir de gares.py
     villes = {}
@@ -85,42 +90,48 @@ def main():
         sys.exit(f"ERREUR : gares absentes de gares.py : {sorted(manque_gares)} ; "
                  f"villes météo absentes : {sorted(manque_villes)}")
 
-    conn = pymysql.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=int(os.getenv("DB_PORT", "3306")),
-        user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
-        database=os.getenv("DB_NAME", "sae_tgv_meteo"),
-        charset="utf8mb4")
+    # Connexion à MySQL (paramètres du fichier .env)
+    try:
+        conn = pymysql.connect(
+            host=os.getenv("DB_HOST", "localhost"),
+            port=int(os.getenv("DB_PORT", "3306")),
+            user=os.getenv("DB_USER", "root"),
+            password=os.getenv("DB_PASSWORD", ""),
+            database=os.getenv("DB_NAME", "sae_tgv_meteo"),
+            charset="utf8mb4")
+    except pymysql.err.OperationalError as e:
+        sys.exit(f"ERREUR : connexion MySQL impossible ({e.args[1]}). "
+                 "Vérifiez que le serveur tourne, le fichier .env, et lancez d'abord sql/create.sql.")
+
     try:
         with conn.cursor() as cur:
-            # 1. ville
+            # 1. Villes
             upsert(cur, "ville", ["nom", "latitude", "longitude"],
                    [(n, la, lo) for n, (la, lo) in villes.items()], ["nom"])
             cur.execute("SELECT nom, id FROM ville")
             ville_id = dict(cur.fetchall())
 
-            # 2. gare
+            # 2. Gares
             upsert(cur, "gare", ["nom", "ville_id"],
                    [(g, ville_id[v] if v else None) for g, v in gares.items()], ["nom"])
             cur.execute("SELECT nom, id FROM gare")
             gare_id = dict(cur.fetchall())
 
-            # 3. tgv
+            # 3. TGV
             tgv["mois"] = tgv["mois_date"]
             tgv["gare_depart_id"] = tgv["gare_depart"].map(gare_id)
             tgv["gare_arrivee_id"] = tgv["gare_arrivee"].map(gare_id)
             tgv["prevu_nul"] = tgv["prevu_nul"].astype(int)
             upsert(cur, "tgv", COLS_TGV, lignes(tgv, COLS_TGV, INT_TGV), CLES_TGV)
 
-            # 4. meteo_mensuelle
+            # 4. Météo mensuelle
             meteo["ville_id"] = meteo["ville"].map(ville_id)
             meteo["mois"] = meteo["mois_date"]
             upsert(cur, "meteo_mensuelle", COLS_METEO,
                    lignes(meteo, COLS_METEO, INT_METEO), CLES_METEO)
         conn.commit()
 
-        # Contrôles après import
+        # Contrôles après import : nombre de lignes en base et jointure TGV / météo
         with conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) FROM tgv")
             n_tgv = cur.fetchone()[0]
@@ -133,8 +144,8 @@ def main():
             n_join = cur.fetchone()[0]
         print(f"En base : tgv {n_tgv} (attendu {len(tgv)}) | "
               f"meteo_mensuelle {n_meteo} (attendu {len(meteo)}) | "
-              f"tgv avec météo {n_join} (attendu 12132)")
-        if (n_tgv, n_meteo) != (len(tgv), len(meteo)):
+              f"tgv avec météo {n_join} (attendu {attendu_join})")
+        if (n_tgv, n_meteo, n_join) != (len(tgv), len(meteo), attendu_join):
             sys.exit("ERREUR : nombre de lignes différent des CSV")
         print("Import terminé sans erreur.")
     except Exception:
