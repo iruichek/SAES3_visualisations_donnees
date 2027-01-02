@@ -4,8 +4,8 @@
 
     <ul class="footer-links">
       <li>
-        <a href="https://data.sncf.com/explore/dataset/regularite-mensuelle-ter/table/?sort=date">
-          SNCF Open Data — Régularité mensuelle des TER
+        <a href="https://data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/table/?sort=date">
+          SNCF Open Data — Régularité mensuelle des TGV
         </a>
       </li>
       <li>

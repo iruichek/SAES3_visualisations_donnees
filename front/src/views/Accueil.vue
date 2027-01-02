@@ -4,7 +4,7 @@
       <div>
         <h1>Mauvaise météo et trains ne font pas bon ménage.</h1>
         <p>
-          Visualisez l’impact des conditions météorologiques sur la ponctualité des TER en France.
+          Visualisez l’impact des conditions météorologiques sur la ponctualité des TGV en France.
         </p>
       </div>
     </header>

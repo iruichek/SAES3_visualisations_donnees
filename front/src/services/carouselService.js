@@ -4,20 +4,20 @@ export const getCarouselItems = () => {
     {
       id: 1,
       src: '/graphiques/causes_retards.png',
-      alt: 'Régularité des TER par région',
-      title: 'Régularité par Région'
+      alt: 'Graphique en barres des principales causes de retard des TGV',
+      title: 'Pourquoi les TGV sont-ils en retard ?',
     },
     {
       id: 2,
       src: '/graphiques/evolution_retards.png',
-      alt: 'Évolution ponctualité et précipitations',
-      title: 'Ponctualité vs Météo'
+      alt: 'Courbe d’évolution mensuelle du taux de retard des TGV',
+      title: 'La ponctualité des TGV s’améliore-t-elle ?',
     },
     {
       id: 3,
       src: '/graphiques/retards_selon_pluie.png',
-      alt: 'Impact des intempéries sur les retards',
-      title: 'Impact des intempéries'
-    }
+      alt: 'Nuage de points des précipitations mensuelles et du taux de retard des TGV',
+      title: 'Pluie et retards des TGV : quel lien ?',
+    },
   ]
 }
