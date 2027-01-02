@@ -2,13 +2,10 @@
 // requetes.js : les requêtes SQL du lot 4
 // =====================================================================
 // Ce fichier prépare les requêtes MySQL pour mes 6 routes. Il est écrit d'après
-// le schéma du lot 2 (sql/01_donnees_tgv_meteo.sql) : tables ville, gare, tgv,
-// meteo_mensuelle, et la vue v_tgv_meteo.
+// le schéma du lot 2 (sql/create.sql) : tables ville, gare, tgv, meteo_mensuelle,
+// et la vue v_tgv_meteo.
 //
-// Il n'est PAS encore utilisé par les services : ils renvoient toujours les
-// réponses fixes de donnees-fixes.js. On le branchera quand l'import MySQL sera fini.
-//
-// Comment ça marchera plus tard (exemple pour les villes) :
+// Il est utilisé par referentiels.service.js et analyses.service.js :
 //
 //   const { sqlVilles, formaterVilles } = require('./requetes');
 //   const { sql, params } = sqlVilles();
