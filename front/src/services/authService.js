@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs'
 import comptesDemo from '@/data/comptes-demo.json'
+import { exigerRole } from './droits.js'
 
 const accountsKey = 'nuage-sur-les-rails:accounts'
 
@@ -55,10 +56,12 @@ export async function register({ login, password }) {
   saveAccounts([...accounts, account])
 }
 
-export function listUsers() {
+export function listUsers(session) {
+  exigerRole(session, 'admin')
   return readAccounts().filter((user) => user.role === 'user').map(publicUser)
 }
 
-export function deleteUser(id) {
+export function deleteUser(id, session) {
+  exigerRole(session, 'admin')
   saveAccounts(readAccounts().filter((user) => user.role !== 'user' || user.id !== id))
 }

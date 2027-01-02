@@ -23,6 +23,9 @@
 <script setup>
 import { ref } from 'vue'
 import { getHomeContent, saveHomeContent } from '@/services/homeContentService.js'
+import { useAuthStore } from '@/stores/auth.js'
+
+const auth = useAuthStore()
 
 const content = getHomeContent()
 const carouselItems = content.carouselItems
@@ -36,7 +39,7 @@ function save() {
   message.value = ''
 
   try {
-    saveHomeContent(description.value, urls.value)
+    saveHomeContent(description.value, urls.value, auth.session)
     message.value = 'Modifications enregistrées.'
   } catch (cause) {
     error.value = cause.message

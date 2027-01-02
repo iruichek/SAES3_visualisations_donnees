@@ -1,12 +1,11 @@
 import { getCarouselItems } from './carouselService.js'
+import { exigerRole } from './droits.js'
 
 const contentKey = 'nuage-sur-les-rails:home'
 
 const defaultDescription =
-  'NuageSurLesRails est une plateforme web destinée à explorer et analyser les impacts ' +
-  'des conditions météorologiques sur la ponctualité des TER en France. ' +
-  'Le site croise les données de régularité du réseau ferroviaire avec les relevés ' +
-  'climatiques régionaux pour visualiser l’influence du temps sur le trafic.'
+  'Ce site croise la régularité mensuelle des TGV (SNCF Open Data) avec la météo historique ' +
+  '(Open-Meteo) par ville pour étudier si le temps qu’il fait influence les retards.'
 
 export function getHomeContent() {
   const saved = JSON.parse(localStorage.getItem(contentKey) ?? 'null')
@@ -20,7 +19,8 @@ export function getHomeContent() {
   }
 }
 
-export function saveHomeContent(description, carouselUrls) {
+export function saveHomeContent(description, carouselUrls, session) {
+  exigerRole(session, 'admin')
   const urls = carouselUrls.map((url) => url.trim())
 
   if (!description.trim() || urls.some((url) => !url)) {

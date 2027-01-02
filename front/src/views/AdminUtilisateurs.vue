@@ -1,7 +1,8 @@
 <template>
   <main class="form-panel">
     <h1>Utilisateurs enregistrés</h1>
-    <p v-if="!users.length">Aucun utilisateur enregistré.</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="!users.length">Aucun utilisateur enregistré.</p>
 
     <table v-else class="accounts-table">
       <thead>
@@ -27,13 +28,31 @@
 <script setup>
 import { ref } from 'vue'
 import { deleteUser, listUsers } from '@/services/authService.js'
+import { useAuthStore } from '@/stores/auth.js'
 
-const users = ref(listUsers())
+const auth = useAuthStore()
+const users = ref([])
+const error = ref('')
+
+function chargerUtilisateurs() {
+  error.value = ''
+  try {
+    users.value = listUsers(auth.session)
+  } catch (cause) {
+    error.value = cause.message
+  }
+}
 
 function remove(user) {
   if (window.confirm(`Supprimer le compte ${user.login} ?`)) {
-    deleteUser(user.id)
-    users.value = listUsers()
+    try {
+      deleteUser(user.id, auth.session)
+      chargerUtilisateurs()
+    } catch (cause) {
+      error.value = cause.message
+    }
   }
 }
+
+chargerUtilisateurs()
 </script>
