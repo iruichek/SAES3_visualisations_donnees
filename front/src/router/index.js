@@ -22,6 +22,12 @@ const router = createRouter({
       component: () => import('@/views/Evolution.vue'),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/meteo-retards',
+      name: 'meteo-retards',
+      component: () => import('@/views/MeteoRetards.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/admin/utilisateurs', component: AdminUtilisateurs, meta: { admin: true } },
     { path: '/admin/accueil', component: AdminAccueil, meta: { admin: true } },
   ],

@@ -23,6 +23,10 @@
             Évolution TGV et météo
           </RouterLink>
 
+          <RouterLink :to="{ name: 'meteo-retards' }" class="nav-link">
+            Météo et retards
+          </RouterLink>
+
           <template v-if="auth.session.user.role === 'admin'">
             <RouterLink to="/admin/utilisateurs" class="nav-link">Utilisateurs</RouterLink>
             <RouterLink to="/admin/accueil" class="nav-link">Modifier l’accueil</RouterLink>
