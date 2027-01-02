@@ -120,7 +120,7 @@ INSERT INTO texte_accueil (id, contenu) VALUES
 INSERT INTO image_carrousel (url, titre, ordre) VALUES
                                                     ('/graphiques/causes_retards.png',     'Pourquoi les TGV sont-ils en retard ?',     1),
                                                     ('/graphiques/evolution_retards.png',  'La ponctualité des TGV s''améliore-t-elle ?', 2),
-                                                    ('/graphiques/retards_selon_pluie.png','La pluie fait-elle vraiment des retards ?', 3);
+                                                    ('/graphiques/retards_selon_pluie.png','Pluie et retards des TGV : quel lien ?', 3);
 
 -- Vue TGV + météo de la ville de départ (colonnes d'origine) et de la ville d'arrivée (colonnes *_arrivee)
 CREATE VIEW v_tgv_meteo AS

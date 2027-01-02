@@ -4,6 +4,7 @@ Les données sont lues dans la base MySQL (même .env que scripts/import_bdd.py)
 Les images sont écrites dans api/public/graphiques/ : l'API les sert au navigateur.
 """
 import os
+import shutil
 import textwrap
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from dotenv import load_dotenv
 RACINE = Path(__file__).resolve().parents[2]
 load_dotenv(RACINE / ".env")
 SORTIE = RACINE / "api" / "public" / "graphiques"
+COPIE_FRONT = RACINE / "front" / "public" / "graphiques"
 
 SOURCES_SNCF = "Source : SNCF Open Data (régularité mensuelle des TGV, 2018 à 2026)"
 SOURCES = SOURCES_SNCF.replace("Source :", "Sources :") + " et Open-Meteo (météo historique)"
@@ -64,12 +66,12 @@ def lire(requete):
 def nouvelle_figure(titre, sous_titre, note, sources=SOURCES):
     """Figure 16/9 avec titre, sous-titre, note de lecture et sources."""
     fig, ax = plt.subplots(figsize=(12, 6.75), dpi=120)
-    fig.subplots_adjust(top=0.76, bottom=0.19, left=0.08, right=0.97)
+    fig.subplots_adjust(top=0.76, bottom=0.23, left=0.08, right=0.97)
     fig.text(0.06, 0.95, titre, fontsize=22, fontweight="bold",
              color=COULEURS["texte"], ha="left", va="top")
     fig.text(0.06, 0.875, textwrap.fill(sous_titre, 105), fontsize=13,
              color=COULEURS["gris"], ha="left", va="top")
-    fig.text(0.06, 0.085, textwrap.fill(note, 135), fontsize=9.5,
+    fig.text(0.06, 0.115, textwrap.fill(note, 130), fontsize=9.5,
              color=COULEURS["gris"], ha="left", va="top")
     fig.text(0.06, 0.03, sources, fontsize=9, color=COULEURS["gris_clair"],
              ha="left", va="top")
@@ -82,10 +84,12 @@ def nouvelle_figure(titre, sous_titre, note, sources=SOURCES):
 
 
 def sauver(fig, nom):
-    """Enregistre la figure dans api/public/graphiques/<nom>."""
+    """Enregistre la figure dans api/public/graphiques/<nom> et copie vers front/public/graphiques/."""
     SORTIE.mkdir(parents=True, exist_ok=True)
+    COPIE_FRONT.mkdir(parents=True, exist_ok=True)
     chemin = SORTIE / nom
     fig.savefig(chemin, dpi=120)
+    shutil.copy2(chemin, COPIE_FRONT / nom)
     plt.close(fig)
     print("Image écrite :", chemin)
     return chemin
