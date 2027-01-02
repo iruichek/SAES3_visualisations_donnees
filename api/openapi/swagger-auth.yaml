@@ -1,0 +1,126 @@
+openapi: 3.0.3
+info:
+  title: API SAE TGV & Météo — Authentification
+  version: 1.0.0
+tags:
+  - name: Authentification
+    description: Connexion et inscription (routes publiques, sans session).
+paths:
+  /auth/login:
+    post:
+      tags: [Authentification]
+      operationId: connecterUtilisateur
+      summary: Connexion d'un utilisateur
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentifiantsRequete'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, sessionId]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/Utilisateur'
+                  sessionId:
+                    type: string
+                    format: uuid
+              example:
+                user: { id: 1, login: admin, role: admin }
+                sessionId: 550e8400-e29b-41d4-a716-446655440000
+        '400':
+          description: Login invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: LOGIN_INVALIDE, message: Le login est obligatoire. }
+        '401':
+          description: Identifiants incorrects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: IDENTIFIANTS_INVALIDES, message: Login ou mot de passe incorrect. }
+  /auth/register:
+    post:
+      tags: [Authentification]
+      operationId: inscrireUtilisateur
+      summary: Inscription d'un nouveau compte (rôle user)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentifiantsRequete'
+      responses:
+        '201':
+          description: Compte créé
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/Utilisateur'
+              example:
+                user: { id: 4, login: nouveau, role: user }
+        '400':
+          description: Login ou mot de passe invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: MOT_DE_PASSE_INVALIDE
+                  message: Le mot de passe doit contenir au moins 8 caractères et au plus 72 octets.
+        '409':
+          description: Login déjà utilisé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: LOGIN_DEJA_UTILISE, message: Ce login est déjà utilisé. }
+components:
+  schemas:
+    IdentifiantsRequete:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: admin
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: motdepasse123
+    Utilisateur:
+      type: object
+      required: [id, login, role]
+      properties:
+        id:
+          type: integer
+          example: 1
+        login:
+          type: string
+          example: admin
+        role:
+          type: string
+          enum: [user, admin]
+          example: admin

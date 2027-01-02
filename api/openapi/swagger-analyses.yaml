@@ -5,7 +5,7 @@ info:
   description: 'Routes pour l''analyse descriptive et les pages de visualisation.
 
 
-    Pour l''instant les réponses sont fixes (valeurs de Lyon) : seuls les paramètres reçus changent.
+    Les réponses sont lues dans MySQL (tables tgv, meteo_mensuelle, ville et vue v_tgv_meteo).
 
 
     Taux de retard = nb_train_retard_arrivee / nb_train_prevu.

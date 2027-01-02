@@ -397,3 +397,23 @@ Chaque routeur a son contrôleur (conversion et validation des paramètres, qui 
 5. **Ville dans le chemin** pour `evolution` (§2) : à confirmer avec l'étudiant 5 pour ses services.
 6. **Paramètre `session`** : confirmer avec l'étudiant 3 le nom et la façon dont il est transmis.
 7. **Hors contrat pour l'instant (Could)** : indice base 100 sur l'évolution, coefficient de corrélation calculé côté serveur.
+
+## 7. Routes Authentification, Administration et Accueil (Lot 3)
+
+| Méthode et chemin | Auth | Corps | Succès | Erreurs |
+|---|---|---|---|---|
+| `POST /api/auth/login` | Public | `{ login, password }` | 200 `{ user: { id, login, role }, sessionId }` | 400, 401 |
+| `POST /api/auth/register` | Public | `{ login, password }` | 201 `{ user: { id, login, role } }` | 400, 409 |
+| `GET /api/admin/utilisateurs` | `session` | | 200 `{ utilisateurs: [{ id, login, role }] }` | 401 |
+| `DELETE /api/admin/utilisateurs/:id` | `session` | | 204 | 400, 401, 403, 404 |
+| `GET /api/accueil` | Public | | 200 `{ texte, images: [{ id, url, titre, ordre }] }` | |
+| `PUT /api/accueil/texte` | `session` | `{ contenu }` | 200 `{ texte }` | 400, 401 |
+| `PUT /api/accueil/carrousel/:id` | `session` | `{ url }` | 200 `{ image: { id, url, titre, ordre } }` | 400, 401, 404 |
+
+**Règles de sécurité (S3)** :
+- `POST /api/auth/login` renvoie toujours le même message en cas d'échec (`Login ou mot de passe incorrect.`) et ne renvoie jamais `mot_de_passe_hash`.
+- `POST /api/auth/register` normalise le login en minuscules, crée un compte `user` et vérifie la longueur du mot de passe (8 caractères min, 72 octets max pour bcrypt).
+- `DELETE /api/admin/utilisateurs/:id` refuse de supprimer un compte `admin` (`403 SUPPRESSION_ADMIN_INTERDITE`).
+- **Limite S3** : pour les routes `/api/admin/*` et `PUT /api/accueil/*`, `verifierSession` vérifie uniquement la présence du paramètre `session`. Le contrôle strict du rôle `admin` et la validation serveur du jeton via `Authorization` relèvent du S4.
+- Les images des graphiques sont servies publiquement sur `/graphiques/*` depuis `api/public/graphiques/`.
+

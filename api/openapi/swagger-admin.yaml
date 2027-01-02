@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: API SAE TGV & Météo — Administration
+  version: 1.0.0
+tags:
+  - name: Administration
+    description: Gestion des utilisateurs (session requise ; contrôle strict du rôle admin prévu au S4).
+paths:
+  /admin/utilisateurs:
+    get:
+      tags: [Administration]
+      operationId: listerUtilisateurs
+      summary: Liste des utilisateurs (sans le hash du mot de passe)
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Liste des utilisateurs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [utilisateurs]
+                properties:
+                  utilisateurs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Utilisateur'
+              example:
+                utilisateurs:
+                  - { id: 1, login: admin, role: admin }
+                  - { id: 2, login: user1, role: user }
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: NON_AUTHENTIFIE, message: Le paramètre « session » est obligatoire. }
+  /admin/utilisateurs/{id}:
+    delete:
+      tags: [Administration]
+      operationId: supprimerUtilisateur
+      summary: Supprimer un compte user (refuse la suppression d'un admin)
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            example: 2
+      responses:
+        '204':
+          description: Utilisateur supprimé
+        '400':
+          description: Identifiant invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: ID_INVALIDE, message: L'identifiant utilisateur doit être un entier positif. }
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: NON_AUTHENTIFIE, message: Le paramètre « session » est obligatoire. }
+        '403':
+          description: Suppression d'un compte admin refusée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: SUPPRESSION_ADMIN_INTERDITE, message: Impossible de supprimer un compte admin. }
+        '404':
+          description: Utilisateur introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: UTILISATEUR_INCONNU, message: Aucun utilisateur avec l'id 999. }

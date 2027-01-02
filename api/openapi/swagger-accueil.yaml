@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: API SAE TGV & Météo — Accueil
+  version: 1.0.0
+tags:
+  - name: Accueil
+    description: Lecture publique et modification du texte d'accueil et des URLs du carrousel.
+paths:
+  /accueil:
+    get:
+      tags: [Accueil]
+      operationId: lireAccueil
+      summary: Lire le texte d'accueil et les images du carrousel
+      security: []
+      responses:
+        '200':
+          description: Contenu de la page d'accueil
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [texte, images]
+                properties:
+                  texte:
+                    type: string
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ImageCarrousel'
+              example:
+                texte: Ce site croise la régularité mensuelle des TGV avec la météo historique.
+                images:
+                  - { id: 1, url: /graphiques/causes_retards.png, titre: Pourquoi les TGV sont-ils en retard ?, ordre: 1 }
+  /accueil/texte:
+    put:
+      tags: [Accueil]
+      operationId: modifierTexteAccueil
+      summary: Modifier le texte d'accueil
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contenu]
+              properties:
+                contenu:
+                  type: string
+                  minLength: 1
+                  example: Nouveau texte de présentation TGV.
+      responses:
+        '200':
+          description: Texte mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [texte]
+                properties:
+                  texte:
+                    type: string
+              example:
+                texte: Nouveau texte de présentation TGV.
+        '400':
+          description: Contenu vide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: CONTENU_INVALIDE, message: Le texte d’accueil ne peut pas être vide. }
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: NON_AUTHENTIFIE, message: Le paramètre « session » est obligatoire. }
+        '404':
+          description: Texte d'accueil introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: TEXTE_INTROUVABLE, message: Le texte d'accueil est introuvable. }
+  /accueil/carrousel/{id}:
+    put:
+      tags: [Accueil]
+      operationId: modifierImageCarrousel
+      summary: Modifier l'URL d'une image du carrousel
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  maxLength: 255
+                  example: /graphiques/causes_retards.png
+      responses:
+        '200':
+          description: Image mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    $ref: '#/components/schemas/ImageCarrousel'
+              example:
+                image:
+                  id: 1
+                  url: /graphiques/causes_retards.png
+                  titre: Pourquoi les TGV sont-ils en retard ?
+                  ordre: 1
+        '400':
+          description: ID ou URL invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur:
+                  code: URL_INVALIDE
+                  message: Utilise une URL http(s) ou un chemin vers une image du site.
+        '401':
+          description: Session manquante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: NON_AUTHENTIFIE, message: Le paramètre « session » est obligatoire. }
+        '404':
+          description: Image introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                erreur: { code: IMAGE_INCONNUE, message: Aucune image avec l'id 999. }
+components:
+  schemas:
+    ImageCarrousel:
+      type: object
+      required: [id, url, titre, ordre]
+      properties:
+        id:
+          type: integer
+          example: 1
+        url:
+          type: string
+          example: /graphiques/causes_retards.png
+        titre:
+          type: string
+          example: Pourquoi les TGV sont-ils en retard ?
+        ordre:
+          type: integer
+          example: 1
